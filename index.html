@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le mie schede</title>
+<style>
+  :root { --bg:#f6f5f2; --card:#fff; --text:#1d1d1f; --muted:#6b6b70; --line:#e4e2dc; --accent:#2f6f4f; --accent-soft:#e3efe8; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#141414; --card:#1f1f1f; --text:#f0f0f0; --muted:#a0a0a5; --line:#333; --accent:#6fc79a; --accent-soft:#22352b; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system, system-ui, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); line-height:1.45; }
+  main { max-width:720px; margin:0 auto; padding:16px 16px 48px; }
+  h1 { font-size:1.6rem; margin:8px 0 4px; }
+  h2 { font-size:1.1rem; margin:0 0 10px; }
+  .muted { color:var(--muted); font-size:.92rem; }
+  .tabs { display:flex; gap:8px; overflow-x:auto; padding:12px 0; }
+  .tab { border:1px solid var(--line); background:var(--card); color:var(--text); padding:8px 14px; border-radius:999px; font-size:.95rem; white-space:nowrap; cursor:pointer; }
+  .tab.on { background:var(--accent); border-color:var(--accent); color:var(--bg); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin:14px 0; }
+  .hero { background:var(--accent-soft); border-color:transparent; }
+  .hero .big { font-size:1.25rem; font-weight:650; }
+  table { width:100%; border-collapse:collapse; font-size:.93rem; }
+  td, th { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  tr:last-child td { border-bottom:none; }
+  tr.oggi td { background:var(--accent-soft); font-weight:600; }
+  .ex { display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--line); cursor:pointer; user-select:none; }
+  .ex:last-child { border-bottom:none; }
+  .ex input { width:22px; height:22px; accent-color:var(--accent); flex:none; }
+  .ex .n { flex:1; }
+  .ex .s { color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .ex.done .n { text-decoration:line-through; color:var(--muted); }
+  .row { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  button.reset { border:none; background:none; color:var(--accent); font-size:.9rem; cursor:pointer; padding:4px; }
+  .badge { display:inline-block; font-size:.8rem; padding:2px 8px; border-radius:999px; background:var(--accent-soft); color:var(--accent); font-weight:600; }
+  ol, ul { padding-left:20px; margin:0; } li { margin:4px 0; }
+  .phase { padding:10px 0; border-bottom:1px solid var(--line); }
+  .phase:last-child { border-bottom:none; }
+  .phase.on { border-left:4px solid var(--accent); padding-left:10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Le mie schede</h1>
+  <div class="tabs" id="tabs"></div>
+  <div id="app"></div>
+</main>
+<script src="schede.js"></script>
+<script>
+const GIORNI = ["Domenica","Lunedì","Martedì","Mercoledì","Giovedì","Venerdì","Sabato"];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const store = {
+  get(k){ try { return JSON.parse(localStorage.getItem(k)) } catch(e){ return null } },
+  set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)) } catch(e){} }
+};
+
+function settimanaCorrente(inizio) {
+  const d0 = new Date(inizio + "T00:00:00"), oggi = new Date();
+  const diff = Math.floor((oggi - d0) / 86400000);
+  return diff < 0 ? 0 : Math.floor(diff / 7) + 1;
+}
+
+function render(id) {
+  const s = SCHEDE.find(x => x.id === id) || SCHEDE[0];
+  store.set("scheda-attiva", s.id);
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.dataset.id === s.id));
+
+  const sett = settimanaCorrente(s.inizio);
+  const fase = s.progressione.find(p => sett >= p.settimane[0] && sett <= p.settimane[1]);
+  const oggi = GIORNI[new Date().getDay()];
+  const rigaOggi = s.settimana.find(r => r[0] === oggi);
+  const fatti = store.get("fatti-" + s.id) || {};
+
+  let h = `<p class="muted">${esc(s.descrizione)}</p>`;
+
+  h += `<div class="card hero">
+    <div class="muted">Oggi, ${esc(oggi.toLowerCase())}</div>
+    <div class="big">${esc(rigaOggi ? rigaOggi[1] : "—")}</div>
+    <div class="muted">${sett === 0 ? "La scheda parte il " + new Date(s.inizio).toLocaleDateString("it-IT") :
+      `Settimana ${sett}` + (fase ? ` · ${esc(fase.titolo)}: ${esc(fase.serie)}, margine ${esc(fase.margine)}` : "")}</div>
+  </div>`;
+
+  s.sedute.forEach(sd => {
+    const f = fatti[sd.id] || [];
+    h += `<div class="card"><div class="row"><h2>Seduta ${esc(sd.id)} · ${esc(sd.nome)}</h2>
+      <button class="reset" data-reset="${esc(sd.id)}">Azzera</button></div>
+      <div class="muted" style="margin:-6px 0 6px">${esc(sd.giorno)}</div>`;
+    sd.esercizi.forEach((e, i) => {
+      const on = f.includes(i);
+      h += `<label class="ex ${on ? "done" : ""}"><input type="checkbox" data-sd="${esc(sd.id)}" data-i="${i}" ${on ? "checked" : ""}>
+        <span class="n">${esc(e[0])}</span><span class="s">${esc(e[1])}</span></label>`;
+    });
+    h += `</div>`;
+  });
+
+  h += `<div class="card"><h2>Settimana tipo</h2><table>`;
+  s.settimana.forEach(r => h += `<tr class="${r[0] === oggi ? "oggi" : ""}"><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td class="muted">${esc(r[2])}</td></tr>`);
+  h += `</table></div>`;
+
+  h += `<div class="card"><h2>Progressione</h2>`;
+  s.progressione.forEach(p => {
+    const lab = p.settimane[1] >= 999 ? `Dalla settimana ${p.settimane[0]}` : `Settimane ${p.settimane[0]}–${p.settimane[1]}`;
+    h += `<div class="phase ${p === fase ? "on" : ""}"><div class="row"><strong>${lab} · ${esc(p.titolo)}</strong>${p === fase ? '<span class="badge">Ora</span>' : ""}</div>
+      <div class="muted">${esc(p.sedute)} · ${esc(p.serie)} · margine ${esc(p.margine)}</div><div>${esc(p.note)}</div></div>`;
+  });
+  h += `</div>`;
+
+  h += `<div class="card"><h2>Riscaldamento</h2><ol>${s.riscaldamento.map(x => `<li>${esc(x)}</li>`).join("")}</ol></div>`;
+  h += `<div class="card"><h2>Recuperi tra le serie</h2><table>${s.recuperi.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join("")}</table></div>`;
+  h += `<div class="card"><h2>Regole</h2><ul>${s.regole.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
+
+  const app = document.getElementById("app");
+  app.innerHTML = h;
+
+  app.querySelectorAll("input[data-sd]").forEach(cb => cb.addEventListener("change", () => {
+    const st = store.get("fatti-" + s.id) || {};
+    const arr = new Set(st[cb.dataset.sd] || []), i = +cb.dataset.i;
+    cb.checked ? arr.add(i) : arr.delete(i);
+    st[cb.dataset.sd] = [...arr];
+    store.set("fatti-" + s.id, st);
+    cb.closest(".ex").classList.toggle("done", cb.checked);
+  }));
+  app.querySelectorAll("[data-reset]").forEach(b => b.addEventListener("click", () => {
+    const st = store.get("fatti-" + s.id) || {};
+    delete st[b.dataset.reset];
+    store.set("fatti-" + s.id, st);
+    render(s.id);
+  }));
+}
+
+const tabs = document.getElementById("tabs");
+tabs.innerHTML = SCHEDE.map(s => `<button class="tab" data-id="${esc(s.id)}">${esc(s.nome)}</button>`).join("");
+tabs.addEventListener("click", e => { if (e.target.dataset.id) render(e.target.dataset.id); });
+if (SCHEDE.length < 2) tabs.style.display = "none";
+render(store.get("scheda-attiva") || SCHEDE[0].id);
+</script>
+</body>
+</html>
