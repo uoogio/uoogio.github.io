@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Le mie schede</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Schede">
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141414" media="(prefers-color-scheme: dark)">
 <style>
   :root { --bg:#f6f5f2; --card:#fff; --text:#1d1d1f; --muted:#6b6b70; --line:#e4e2dc; --accent:#2f6f4f; --accent-soft:#e3efe8; }
   @media (prefers-color-scheme: dark) {
@@ -11,7 +19,7 @@
   }
   * { box-sizing:border-box; }
   body { margin:0; font-family:-apple-system, system-ui, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); line-height:1.45; }
-  main { max-width:720px; margin:0 auto; padding:16px 16px 48px; }
+  main { max-width:720px; margin:0 auto; padding:16px 16px 140px; }
   h1 { font-size:1.6rem; margin:8px 0 4px; }
   h2 { font-size:1.1rem; margin:0 0 10px; }
   .muted { color:var(--muted); font-size:.92rem; }
@@ -25,9 +33,25 @@
   td, th { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
   tr:last-child td { border-bottom:none; }
   tr.oggi td { background:var(--accent-soft); font-weight:600; }
-  .ex { display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--line); cursor:pointer; user-select:none; }
+  .ex { padding:10px 0; border-bottom:1px solid var(--line); }
   .ex:last-child { border-bottom:none; }
-  .ex input { width:22px; height:22px; accent-color:var(--accent); flex:none; }
+  .ex .top { display:flex; align-items:center; gap:12px; cursor:pointer; user-select:none; }
+  .ex .top input { width:22px; height:22px; margin:0; accent-color:var(--accent); flex:none; }
+  .tools { display:flex; align-items:center; gap:8px; margin:8px 0 0 34px; }
+  .kg { width:72px; font:inherit; font-size:16px; padding:6px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); }
+  .kg-u { color:var(--muted); font-size:.9rem; margin-left:-4px; }
+  .last { flex:1; color:var(--muted); font-size:.82rem; line-height:1.2; }
+  .rest { border:1px solid var(--line); background:var(--bg); color:var(--text); border-radius:999px; padding:6px 12px; font:inherit; font-size:.9rem; cursor:pointer; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .timer { position:fixed; left:0; right:0; bottom:0; background:var(--card); border-top:1px solid var(--line); box-shadow:0 -4px 16px rgba(0,0,0,.12); padding:0 16px calc(12px + env(safe-area-inset-bottom)); }
+  .timer[hidden] { display:none; }
+  .tbar { height:4px; background:var(--line); margin:0 -16px 10px; }
+  #tprog { height:100%; width:0; background:var(--accent); transition:width .25s linear; }
+  .trow { display:flex; align-items:center; gap:8px; max-width:720px; margin:0 auto; }
+  .trow button { min-width:56px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--text); font:inherit; cursor:pointer; }
+  .tmid { flex:1; text-align:center; }
+  .tt { font-size:2rem; font-weight:700; line-height:1.1; font-variant-numeric:tabular-nums; }
+  .timer.fine { background:var(--accent); }
+  .timer.fine .tt, .timer.fine #tlab { color:var(--bg); }
   .ex .n { flex:1; }
   .ex .s { color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap; }
   .ex.done .n { text-decoration:line-through; color:var(--muted); }
@@ -46,6 +70,15 @@
   <div class="tabs" id="tabs"></div>
   <div id="app"></div>
 </main>
+<div class="timer" id="timer" hidden>
+  <div class="tbar"><div id="tprog"></div></div>
+  <div class="trow">
+    <button data-t="-15">−15"</button>
+    <div class="tmid"><div id="tlab" class="muted">Recupero</div><div id="ttime" class="tt">0:00</div></div>
+    <button data-t="15">+15"</button>
+    <button data-t="stop" aria-label="Chiudi timer">✕</button>
+  </div>
+</div>
 <script src="schede.js"></script>
 <script>
 const GIORNI = ["Domenica","Lunedì","Martedì","Mercoledì","Giovedì","Venerdì","Sabato"];
@@ -60,6 +93,84 @@ function settimanaCorrente(inizio) {
   const diff = Math.floor((oggi - d0) / 86400000);
   return diff < 0 ? 0 : Math.floor(diff / 7) + 1;
 }
+
+const oggiISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const dataBreve = iso => iso.slice(8, 10) + "/" + iso.slice(5, 7);
+const kgTxt = n => String(n).replace(".", ",");
+const fmt = sec => Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+
+// ---- Timer di recupero ----
+const T = { end: 0, tot: 0, iv: null, ctx: null, wl: null, chiudi: null };
+const elT = document.getElementById("timer");
+
+function sbloccaAudio() {
+  try {
+    if (!T.ctx) T.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    T.ctx.resume();
+  } catch (e) {}
+}
+function suona() {
+  const c = T.ctx; if (!c) return;
+  [0, 0.35, 0.7].forEach(t => {
+    const o = c.createOscillator(), g = c.createGain(), s = c.currentTime + t;
+    o.frequency.value = 880; o.connect(g); g.connect(c.destination);
+    g.gain.setValueAtTime(0.0001, s);
+    g.gain.exponentialRampToValueAtTime(0.5, s + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, s + 0.25);
+    o.start(s); o.stop(s + 0.3);
+  });
+}
+async function schermoAcceso(on) {
+  try {
+    if (on && !T.wl && navigator.wakeLock) T.wl = await navigator.wakeLock.request("screen");
+    if (!on && T.wl) { T.wl.release(); T.wl = null; }
+  } catch (e) {}
+}
+function avviaTimer(sec) {
+  sbloccaAudio();
+  clearTimeout(T.chiudi);
+  T.tot = sec; T.end = Date.now() + sec * 1000;
+  elT.classList.remove("fine"); elT.hidden = false;
+  document.getElementById("tlab").textContent = "Recupero";
+  clearInterval(T.iv); T.iv = setInterval(tick, 250); tick();
+  schermoAcceso(true);
+}
+function tick() {
+  if (!T.iv) return;
+  const r = Math.max(0, Math.ceil((T.end - Date.now()) / 1000));
+  document.getElementById("ttime").textContent = fmt(r);
+  document.getElementById("tprog").style.width = (100 * (1 - r / T.tot)) + "%";
+  if (r === 0) fineTimer();
+}
+function fineTimer() {
+  clearInterval(T.iv); T.iv = null;
+  elT.classList.add("fine");
+  document.getElementById("tlab").textContent = "Recupero finito";
+  suona();
+  try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch (e) {}
+  schermoAcceso(false);
+  T.chiudi = setTimeout(fermaTimer, 6000);
+}
+function fermaTimer() {
+  clearInterval(T.iv); T.iv = null; clearTimeout(T.chiudi);
+  elT.hidden = true;
+  schermoAcceso(false);
+}
+elT.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.t === "stop") return fermaTimer();
+  if (!T.iv) return;
+  T.end += +b.dataset.t * 1000;
+  T.tot = Math.max(T.tot, Math.ceil((T.end - Date.now()) / 1000));
+  tick();
+});
+
+let giornoMostrato = oggiISO();
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  if (T.iv) { tick(); if (T.iv) { T.wl = null; schermoAcceso(true); } }
+  if (giornoMostrato !== oggiISO()) render(store.get("scheda-attiva"));
+});
 
 function render(id) {
   const s = SCHEDE.find(x => x.id === id) || SCHEDE[0];
@@ -81,15 +192,30 @@ function render(id) {
       `Settimana ${sett}` + (fase ? ` · ${esc(fase.titolo)}: ${esc(fase.serie)}, margine ${esc(fase.margine)}` : "")}</div>
   </div>`;
 
+  giornoMostrato = oggiISO();
+  const carichi = store.get("carichi-" + s.id) || {};
   s.sedute.forEach(sd => {
-    const f = fatti[sd.id] || [];
+    const f = fatti[sd.id] && fatti[sd.id].d === giornoMostrato ? fatti[sd.id].i : [];
     h += `<div class="card"><div class="row"><h2>Seduta ${esc(sd.id)} · ${esc(sd.nome)}</h2>
       <button class="reset" data-reset="${esc(sd.id)}">Azzera</button></div>
       <div class="muted" style="margin:-6px 0 6px">${esc(sd.giorno)}</div>`;
     sd.esercizi.forEach((e, i) => {
       const on = f.includes(i);
-      h += `<label class="ex ${on ? "done" : ""}"><input type="checkbox" data-sd="${esc(sd.id)}" data-i="${i}" ${on ? "checked" : ""}>
-        <span class="n">${esc(e[0])}</span><span class="s">${esc(e[1])}</span></label>`;
+      const rec = e[2] || 90;
+      const k = sd.id + "|" + e[0];
+      const storia = carichi[k] || [];
+      const oggiV = storia.find(x => x.d === giornoMostrato);
+      const prec = storia.filter(x => x.d < giornoMostrato).pop();
+      h += `<div class="ex ${on ? "done" : ""}">
+        <label class="top"><input type="checkbox" data-sd="${esc(sd.id)}" data-i="${i}" data-rec="${rec}" ${on ? "checked" : ""}>
+          <span class="n">${esc(e[0])}</span><span class="s">${esc(e[1])}</span></label>
+        <div class="tools">
+          <input class="kg" type="text" inputmode="decimal" autocomplete="off" aria-label="Carico in kg" data-k="${esc(k)}"
+            placeholder="${prec ? esc(kgTxt(prec.kg)) : ""}" value="${oggiV ? esc(kgTxt(oggiV.kg)) : ""}"><span class="kg-u">kg</span>
+          <span class="last">${prec ? `ultima volta<br>${esc(kgTxt(prec.kg))} kg · ${dataBreve(prec.d)}` : ""}</span>
+          <button class="rest" data-rec="${rec}" aria-label="Avvia recupero">⏱ ${fmt(rec)}</button>
+        </div>
+      </div>`;
     });
     h += `</div>`;
   });
@@ -115,12 +241,24 @@ function render(id) {
 
   app.querySelectorAll("input[data-sd]").forEach(cb => cb.addEventListener("change", () => {
     const st = store.get("fatti-" + s.id) || {};
-    const arr = new Set(st[cb.dataset.sd] || []), i = +cb.dataset.i;
+    const cur = st[cb.dataset.sd], d = oggiISO();
+    const arr = new Set(cur && cur.d === d ? cur.i : []), i = +cb.dataset.i;
     cb.checked ? arr.add(i) : arr.delete(i);
-    st[cb.dataset.sd] = [...arr];
+    st[cb.dataset.sd] = { d, i: [...arr] };
     store.set("fatti-" + s.id, st);
     cb.closest(".ex").classList.toggle("done", cb.checked);
+    if (cb.checked) avviaTimer(+cb.dataset.rec);
   }));
+  app.querySelectorAll(".kg").forEach(inp => inp.addEventListener("input", () => {
+    const tutti = store.get("carichi-" + s.id) || {}, d = oggiISO();
+    const storia = (tutti[inp.dataset.k] || []).filter(x => x.d !== d);
+    const kg = parseFloat(inp.value.replace(",", "."));
+    if (!isNaN(kg) && kg >= 0) storia.push({ d, kg });
+    storia.sort((a, b) => a.d < b.d ? -1 : 1);
+    if (storia.length) tutti[inp.dataset.k] = storia.slice(-30); else delete tutti[inp.dataset.k];
+    store.set("carichi-" + s.id, tutti);
+  }));
+  app.querySelectorAll(".rest").forEach(b => b.addEventListener("click", () => avviaTimer(+b.dataset.rec)));
   app.querySelectorAll("[data-reset]").forEach(b => b.addEventListener("click", () => {
     const st = store.get("fatti-" + s.id) || {};
     delete st[b.dataset.reset];
@@ -134,6 +272,8 @@ tabs.innerHTML = SCHEDE.map(s => `<button class="tab" data-id="${esc(s.id)}">${e
 tabs.addEventListener("click", e => { if (e.target.dataset.id) render(e.target.dataset.id); });
 if (SCHEDE.length < 2) tabs.style.display = "none";
 render(store.get("scheda-attiva") || SCHEDE[0].id);
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>
 </html>

@@ -1,5 +1,6 @@
 // Elenco delle schede. Per aggiungerne una nuova copia un blocco { ... } e modificalo.
 // "inizio" = data del primo lunedì della scheda (serve a calcolare la settimana corrente).
+// Esercizi: ["nome", "serie×ripetizioni", secondi di recupero]. Se manca il recupero si usano 90 secondi.
 const SCHEDE = [
   {
     id: "palestra-tennis",
@@ -37,37 +38,37 @@ const SCHEDE = [
       {
         id: "A", nome: "Forza gambe + spinta", giorno: "Venerdì",
         esercizi: [
-          ["Balzi laterali o box jump", "3×5"],
-          ["Squat (o front squat)", "4×6–8"],
-          ["Panca piana con manubri", "4×8–10"],
-          ["Rematore con bilanciere", "3×8–10"],
-          ["Affondi bulgari", "3×10 per gamba"],
-          ["Pallof press", "3×12 per lato"],
-          ["Extrarotazioni al cavo (o manubrio sul fianco)", "2×15"],
+          ["Balzi laterali o box jump", "3×5", 75],
+          ["Squat (o front squat)", "4×6–8", 150],
+          ["Panca piana con manubri", "4×8–10", 150],
+          ["Rematore con bilanciere", "3×8–10", 120],
+          ["Affondi bulgari", "3×10 per gamba", 90],
+          ["Pallof press", "3×12 per lato", 60],
+          ["Extrarotazioni al cavo (o manubrio sul fianco)", "2×15", 45],
         ],
       },
       {
         id: "B", nome: "Catena posteriore + tirata", giorno: "Lunedì",
         esercizi: [
-          ["Rotazioni esplosive al cavo (o landmine)", "3×6 per lato"],
-          ["Stacco rumeno", "4×8"],
-          ["Trazioni (zavorrate se ne fai più di 10)", "4×6–10"],
-          ["Military press con manubri", "3×8–10"],
-          ["Step-up o affondi in camminata", "3×10 per gamba"],
-          ["Woodchopper ai cavi", "3×12 per lato"],
-          ["Face pull", "3×15"],
+          ["Rotazioni esplosive al cavo (o landmine)", "3×6 per lato", 75],
+          ["Stacco rumeno", "4×8", 150],
+          ["Trazioni (zavorrate se ne fai più di 10)", "4×6–10", 150],
+          ["Military press con manubri", "3×8–10", 120],
+          ["Step-up o affondi in camminata", "3×10 per gamba", 90],
+          ["Woodchopper ai cavi", "3×12 per lato", 60],
+          ["Face pull", "3×15", 45],
         ],
       },
       {
         id: "C", nome: "Estetica + prevenzione (facoltativa)", giorno: "Mercoledì",
         esercizi: [
-          ["Spinte inclinate con manubri", "3×10–12"],
-          ["Lat machine o pulley", "3×10–12"],
-          ["Alzate laterali", "3×12–15"],
-          ["Curl + push-down ai cavi", "3×12 ciascuno"],
-          ["Polpacci", "3×15"],
-          ["Polso e avambraccio", "2×15"],
-          ["Plank laterale", "3×30–45\""],
+          ["Spinte inclinate con manubri", "3×10–12", 90],
+          ["Lat machine o pulley", "3×10–12", 90],
+          ["Alzate laterali", "3×12–15", 60],
+          ["Curl + push-down ai cavi", "3×12 ciascuno", 60],
+          ["Polpacci", "3×15", 45],
+          ["Polso e avambraccio", "2×15", 45],
+          ["Plank laterale", "3×30–45\"", 45],
         ],
       },
     ],
